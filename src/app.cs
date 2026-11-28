@@ -33,7 +33,7 @@ using HwHeadset;   // (the headset, at the end of this file)
 
 static class AppInfo
 {
-    public const string Version = "2.6.6";
+    public const string Version = "2.6.7";
     // the version this copy runs as: a made-up copy (--fake) can run as another with HWDECK_RUNVER (the update
     // notes' test: an install going from one version to the next on one data folder)
     public static string Run = Version;
@@ -4011,6 +4011,7 @@ partial class DeckForm : Form
         FormClosing += delegate(object s, FormClosingEventArgs e)
         {
             // a quit: the page's saves still waiting (a change made just now) go first, then the quit
+            if (exiting) ArmExitWatch();
             if (exiting && !flushDone && !ending && pageReady && e.CloseReason != CloseReason.WindowsShutDown) { e.Cancel = true; FlushThenQuit(); return; }
             SaveWin();
             if (!exiting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; HideToTray(); }   // X = to the tray; never veto shutdown
@@ -4038,7 +4039,33 @@ partial class DeckForm : Form
 
     long savedAt;
     bool ended;
-    void SaveAll() { try { ExtStop(); } catch { } try { Batt.Stop(); } catch { } Try(() => { if (src.Frames != null) src.Frames.Stop(); }); if (settingsRetry) SaveSettings(); Try(HsPage.Retry); SaveData(); EndMark(); }   // (a trace left running stays until Windows restarts)
+    // (the saves and the exit mark first: a quit that hangs further on loses nothing; a trace left running stays until
+    // Windows restarts)
+    void SaveAll()
+    {
+        ArmExitWatch();
+        closeStep = "the history"; SaveData();
+        closeStep = "the settings"; if (settingsRetry) SaveSettings();
+        closeStep = "game fps"; Try(() => { if (src.Frames != null) src.Frames.Stop(); });
+        closeStep = "the exit mark"; EndMark();
+        closeStep = "the extras"; try { ExtStop(); } catch { }
+        closeStep = "the headset"; try { Batt.Stop(); } catch { }
+        closeStep = "the headset page"; Try(HsPage.Retry);
+        closeStep = "the window and its page closing";
+    }
+    // a quit that hangs: 11-27 a self-restart after the page's GPU process ran out of memory got stuck closing (the
+    // window "Not Responding" for 50 min, and the new copy, tired of waiting, gave up); 22 s on, a thread of its own
+    // ends this copy (the history is saved by then), so the new copy starts; at 20 s another says in the log at which
+    // step it hung. Both start now, while nothing hangs (a new thread can't start while a stuck quit holds the
+    // loader lock), and a log stuck too can't hold up the end
+    volatile string closeStep = "the page's last saves";
+    int exitWatch;
+    void ArmExitWatch()
+    {
+        if (System.Threading.Interlocked.Exchange(ref exitWatch, 1) != 0) return;
+        Try(() => new System.Threading.Thread(() => { System.Threading.Thread.Sleep(20000); Log("quitting hung at " + closeStep + " for 20 s: ended"); }) { IsBackground = true, Name = "exit watch log" }.Start());
+        Try(() => new System.Threading.Thread(() => { System.Threading.Thread.Sleep(22000); try { Process.GetCurrentProcess().Kill(); } catch { } }) { IsBackground = true, Name = "exit watch" }.Start());
+    }
     bool FpsWanted { get { return !settings.ContainsKey("gameFps") || true.Equals(settings["gameFps"]); } }   // (on unless turned off, 11-09)
 
     // ---- extras: a build may add readings (Extra), cell kinds (web\extras.js) and messages of its own ("x.*" both
@@ -5632,6 +5659,7 @@ partial class DeckForm : Form
     {
         int other = RelaunchRecent() ? (gpu ? Relaunches : GpuRelaunches) : 0;   // (the other tally carried on while it is recent)
         Process.Start(Application.ExecutablePath, RestartArgs() + " --after " + Process.GetCurrentProcess().Id + (browserPid != 0 ? " --after-browser " + browserPid : "") + " --relaunch " + (gpu ? other : next) + " --gpu-relaunch " + (gpu ? next : other) + (Visible && !IsIconic(Handle) ? "" : " -min"));
+        ArmExitWatch();   // (the new copy is on its way: this one won't keep it waiting, wherever its quit gets stuck)
         exiting = true; tray.Visible = false; Application.Exit();
     }
     uint browserPid;   // the page's WebView2 browser process

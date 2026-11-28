@@ -9087,6 +9087,8 @@ const NOTES = [
   ['2.6.6', '2.6.6', ['The spare battery reads between its steps: a flat one starts at 1%, not 12%, and climbs as it charges.',
     'The headset\'s ready-made pages Gamer, Load watch and Steps show CPU use and GPU power.',
     'Small fixes: Warning history\'s empty state, the hover graph\'s line, safer saving.']],
+  ['2.6.7', '2.6.7', ['HW Deck can no longer stay stuck "Not Responding" while it closes or starts itself again: after about 20 seconds it ends and comes back.',
+    'Your history and settings are saved first when it closes.']],
 ];
 const verN = v => String(v || '').split('.').map(n => parseInt(n, 10) || 0).concat([0, 0, 0]).slice(0, 3);
 const verNewer = (a, b) => { const x = verN(a), y = verN(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };

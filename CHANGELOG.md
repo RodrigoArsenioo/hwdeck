@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.6.7 (2026-11-28)
+
+- HW Deck can no longer get stuck while it closes or starts itself again. When its page's graphics part crashes (as it can when the PC runs out of memory), HW Deck starts a new copy of itself and closes the old one; if that close got stuck, the window stayed "Not Responding" and the new copy gave up waiting. Now a close that is still stuck after about 20 seconds ends itself, and the new copy starts.
+- On the way out, the history, the settings and the warning log are saved first, before anything that can get stuck, so a stuck close loses nothing.
+
 ## 2.6.6 (2026-11-20)
 
 - The spare battery reads between the few steps the base station reports, as the headset's battery does since 2.6.3: a flat battery put in to charge starts at 1% instead of 12% and climbs as it charges. Its number is kept across a restart of the app, and a battery swapped out of the headset starts from the headset's last number.
